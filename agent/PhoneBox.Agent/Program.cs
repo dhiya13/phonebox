@@ -608,6 +608,14 @@ app.MapGet("/api/webcam/latest.jpg", (HttpResponse res, PhoneWebcam webcam) =>
     return webcam.Latest() is { } jpeg ? Results.Bytes(jpeg, "image/jpeg") : Results.NoContent();
 });
 app.MapGet("/api/webcam/mjpeg", (HttpResponse res, PhoneWebcam webcam, CancellationToken ct) => webcam.MjpegAsync(res, ct));
+// PhoneBox Camera (settings page, this computer only: not on the Wi-Fi allow-list): installing it shows a Windows prompt
+#if WINDOWS
+app.MapGet("/api/webcam/windows-camera", (PhoneWebcam webcam) => Results.Json(WindowsCamera.Status(webcam.OutputState)));
+app.MapPost("/api/webcam/windows-camera", async (ILogger<PhoneWebcam> log, CancellationToken ct) =>
+    await WindowsCamera.InstallAsync(false, log, ct) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok(new { ok = true }));
+app.MapDelete("/api/webcam/windows-camera", async (ILogger<PhoneWebcam> log, CancellationToken ct) =>
+    await WindowsCamera.InstallAsync(true, log, ct) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok(new { ok = true }));
+#endif
 
 // App console (widget): the focused app's profile (labels only) and its keys, by profile id and slot.
 app.MapGet("/api/console", (string? widget, HttpRequest req, AppConsole console) =>

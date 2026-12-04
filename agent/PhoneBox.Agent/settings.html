@@ -636,6 +636,12 @@ nav a.on::before { color: var(--accent); }
         <div class="field" style="max-width:320px"><label data-i18n="s.lighting.argb">LEDs per ARGB header (fans, strips)</label><input type="number" min="1" max="500" data-bind="lighting.argbLeds" data-type="num"><span class="hint" data-i18n="s.lighting.argbHint">For headers OpenRGB has not been told the length of. Too many is fine; the exact count makes the rainbow tighter.</span></div>
       </div>
 
+      <div class="card" id="wcamCard">
+        <h3 data-i18n="s.wcam.title">Phone webcam on this PC</h3>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.wcam.hint">PhoneBox Camera makes the phone a camera of Windows itself, so every app can pick it: the Camera app, Teams, Zoom, Discord, browsers. Installing it takes one Windows prompt (it goes into Program Files). Without it the phone shows up only as OBS Virtual Camera, and only when OBS Studio is installed.</p>
+        <div class="row"><button class="btn" id="wcamBtn" data-i18n="s.wcam.install">Install PhoneBox Camera</button><button class="btn sm danger" id="wcamRemove" data-i18n="s.wcam.remove" hidden>Remove</button><span class="hint" id="wcamState"></span></div>
+      </div>
+
       <div class="card">
         <h3 data-i18n="s.discord.title">Discord</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="discord.enabled"><span></span></label> <span data-i18n="s.discord.enable">Connect to the Discord app on this PC (for the Discord widget)</span></div>
@@ -3288,6 +3294,7 @@ async function loadInfo() {
     $('hookBtn').dataset.i18n = stale ? 's.claude.updateHook' : hk.installed ? 's.claude.removeHook' : 's.claude.installHook';
     $('hookBtn').textContent = t($('hookBtn').dataset.i18n);
     $('hookBtn').dataset.installed = hk.installed && !stale ? '1' : '';
+    await loadWindowsCamera();
     $('info').replaceChildren(
       h('dt', {}, 'Version'), h('dd', {}, i.version),
       h('dt', {}, t('s.adv.settingsFile')), h('dd', {}, h('code', {}, i.configPath)),
@@ -3423,6 +3430,37 @@ $('hookBtn').onclick = async () => {
   r.ok ? toast(remove ? 'Hook removed' : 'Hook installed — new Claude Code sessions pick it up') : toast(j.error || 'Could not change the hook', true);
   loadInfo();
 };
+// PhoneBox Camera (Windows 11): install / update / remove, each with one Windows prompt on this PC
+async function loadWindowsCamera() {
+  const r = await fetch('/api/webcam/windows-camera');
+  if (!r.ok) { $('wcamCard').hidden = true; return; } // not the Windows agent
+  const c = await r.json();
+  const btn = $('wcamBtn');
+  const key = !c.supported ? 's.wcam.unsupported' : !c.carried && !c.installed ? 's.wcam.notCarried'
+    : c.running && (c.current || !c.carried) ? 's.wcam.running' : c.installed && c.carried && !c.current ? 's.wcam.outdated'
+    : c.installed ? 's.wcam.starting' : 's.wcam.notInstalled';
+  $('wcamState').textContent = t(key);
+  btn.hidden = !c.supported || !c.carried || (c.installed && c.current);
+  btn.dataset.i18n = c.installed ? 's.wcam.update' : 's.wcam.install';
+  btn.textContent = t(btn.dataset.i18n);
+  $('wcamRemove').hidden = !c.installed;
+}
+async function changeWindowsCamera(remove) {
+  $('wcamState').textContent = t('s.wcam.prompt');
+  $('wcamBtn').disabled = $('wcamRemove').disabled = true;
+  try {
+    const r = await fetch('/api/webcam/windows-camera', { method: remove ? 'DELETE' : 'POST' });
+    const j = await r.json().catch(() => ({}));
+    r.ok ? toast(t(remove ? 's.wcam.removed' : 's.wcam.installed')) : toast(j.error || t('s.wcam.failed'), true);
+  } finally {
+    $('wcamBtn').disabled = $('wcamRemove').disabled = false;
+    // the agent registers the camera within ten seconds of an installation
+    loadWindowsCamera().catch(() => {});
+    setTimeout(() => loadWindowsCamera().catch(() => {}), 11000);
+  }
+}
+$('wcamBtn').onclick = () => changeWindowsCamera(false);
+$('wcamRemove').onclick = () => changeWindowsCamera(true);
 $('modalClose').onclick = closeModal;
 $('lanPair').onclick = pairOverWifi;
 $('modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };

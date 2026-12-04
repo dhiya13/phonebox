@@ -1,12 +1,20 @@
 PhoneBox agent: third-party software
 
 The release agent is self-contained: it includes the .NET runtime and ASP.NET Core, QRCoder, and on Windows also
-Windows Forms, the C#/WinRT projection (WinRT.Runtime, Microsoft.Windows.SDK.NET) and NAudio.
+Windows Forms, the C#/WinRT projection (WinRT.Runtime, Microsoft.Windows.SDK.NET), NAudio and PhoneBox Camera
+(built from Microsoft's Windows camera samples, with C++/WinRT and the Windows Implementation Libraries).
 
 .NET runtime, ASP.NET Core, Windows Forms, C#/WinRT
 https://github.com/dotnet/runtime  https://github.com/dotnet/aspnetcore  https://github.com/dotnet/winforms
 https://github.com/microsoft/CsWinRT
 MIT License, Copyright (c) .NET Foundation and Contributors / Microsoft Corporation
+(the same MIT terms as below)
+
+--------------------------------------------------------------------------------
+
+PhoneBox Camera (native/PhoneBoxCamera): Microsoft's VirtualCamera sample, C++/WinRT, Windows Implementation Libraries
+https://github.com/microsoft/Windows-Camera  https://github.com/microsoft/cppwinrt  https://github.com/microsoft/wil
+MIT License, Copyright (c) Microsoft Corporation
 (the same MIT terms as below)
 
 --------------------------------------------------------------------------------

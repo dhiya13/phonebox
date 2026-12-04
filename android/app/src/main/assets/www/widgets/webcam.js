@@ -66,7 +66,7 @@ export function autoWebcam(wanted) {
 }
 
 const PC_NOTES = {
-  obs: 'w.webcam.live', stream: 'w.webcam.stream', missing: 'w.webcam.missing', busy: 'w.webcam.busy',
+  windows: 'w.webcam.windows', obs: 'w.webcam.live', stream: 'w.webcam.stream', missing: 'w.webcam.missing', busy: 'w.webcam.busy',
   error: 'w.webcam.pcError', offline: 'w.webcam.offline', phone: 'w.webcam.phoneOnly', '': 'w.webcam.connecting',
 };
 const ERRORS = {
@@ -110,7 +110,7 @@ W.webcam = {
       power.title = label;
       box.classList.toggle('wc-on', on);
       img.classList.toggle('mirror', on && s.facing === 'front');
-      live.hidden = !(on && s.state === 'live' && (s.pc === 'obs' || s.pc === 'stream'));
+      live.hidden = !(on && s.state === 'live' && (s.pc === 'windows' || s.pc === 'obs' || s.pc === 'stream'));
       let text;
       if (!mine(s)) text = t('w.webcam.off');
       else if (s.state === 'starting') text = t('w.webcam.starting');

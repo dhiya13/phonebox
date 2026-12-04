@@ -7,6 +7,8 @@ namespace PhoneBox.Agent;
 /// its widget's camera is switched on, and only for a widget whose "Send the picture to the computer" option is on, on an
 /// enabled page of that phone. The agent keeps the latest picture in memory (never on disk) and passes it on:
 /// <list type="bullet">
+/// <item>On Windows 11, into PhoneBox Camera (<see cref="WindowsCameraOutput"/>), a camera of Windows' own that every app
+/// lists, once it is installed from Settings (one Windows prompt).</item>
 /// <item>On Windows, into OBS Studio's virtual camera (<see cref="ObsVirtualCamOutput"/>): video apps then list it as
 /// "OBS Virtual Camera". OBS has to be installed (it registers that camera) but needn't be running.</item>
 /// <item>On every system, as an MJPEG stream on the local port only (http://127.0.0.1:8765/api/webcam/mjpeg), for OBS's
@@ -19,8 +21,8 @@ namespace PhoneBox.Agent;
 /// keeps OBS Virtual Camera's video queue open with a "starting" picture and watches whether a video app reads it. When
 /// one does for <see cref="WantDelay"/>, it tells the phones (a "webcam" event, and <see cref="Wanted"/> in the state);
 /// they switch to that widget's page and start the camera. When the app lets go for <see cref="ReleaseDelay"/>, it
-/// tells them again and they stop and go back. Only apps that use OBS Virtual Camera count (DirectShow: browsers,
-/// Discord, Zoom, Teams…); Windows' own camera-in-use list doesn't see them, and the Windows Camera app can't pick it.
+/// tells them again and they stop and go back. Apps that use PhoneBox Camera count, and apps that use OBS Virtual Camera
+/// (DirectShow: browsers, Discord, Zoom, Teams…; the Windows Camera app can't pick that one).
 /// </summary>
 public sealed class PhoneWebcam : IDisposable
 {
@@ -97,13 +99,14 @@ public sealed class PhoneWebcam : IDisposable
     private static IWebcamOutput? CreateOutput(ILogger log)
     {
 #if WINDOWS
-        return new ObsVirtualCamOutput(log);
+        return new CombinedWebcamOutput(new WindowsCameraOutput(log), new ObsVirtualCamOutput(log));
 #else
         return null;
 #endif
     }
 
-    /// <summary>Where the picture goes on this computer: "obs" (into OBS Virtual Camera), "missing" (OBS isn't installed),
+    /// <summary>Where the picture goes on this computer: "windows" (PhoneBox Camera, and OBS Virtual Camera too if OBS is
+    /// installed), "obs" (into OBS Virtual Camera), "missing" (neither camera is installed),
     /// "busy" (OBS itself runs its virtual camera), "error", or "stream" (no virtual camera on this system: MJPEG only).</summary>
     public string OutputState => _output?.State ?? "stream";
 
@@ -290,4 +293,25 @@ internal interface IWebcamOutput : IDisposable
     void Arm(bool on);
     /// <summary>How many video apps read the camera right now (-1: not known, the camera isn't open).</summary>
     int Readers { get; }
+}
+
+/// <summary>Both cameras at once: PhoneBox Camera for every app (Windows 11), OBS Virtual Camera for the DirectShow
+/// apps that already use it. The state is PhoneBox Camera's while it is registered, OBS's otherwise.</summary>
+internal sealed class CombinedWebcamOutput(IWebcamOutput windows, IWebcamOutput obs) : IWebcamOutput
+{
+    public string State => windows.State == "windows" ? "windows" : obs.State;
+
+    public int Readers
+    {
+        get
+        {
+            int a = windows.Readers, b = obs.Readers;
+            return a < 0 && b < 0 ? -1 : Math.Max(0, a) + Math.Max(0, b);
+        }
+    }
+
+    public void Push(byte[] jpeg) { windows.Push(jpeg); obs.Push(jpeg); }
+    public void Stop() { windows.Stop(); obs.Stop(); }
+    public void Arm(bool on) { windows.Arm(on); obs.Arm(on); }
+    public void Dispose() { windows.Dispose(); obs.Dispose(); }
 }

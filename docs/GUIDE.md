@@ -77,7 +77,7 @@ keeps the screen on.
 |---|---|
 | **Time** | Clock (with status line and weather) · Analog clock (any time zone) · **Word clock** · World clocks · Calendar · **Next up** · Time progress (day / week / month / year) · Countdown · Pomodoro · Quick timer · Stopwatch |
 | **Weather & sky** | Weather · Forecast (hourly / 7 days) · Sun & moon (daylight left, UV, moon phase) · **Moon** · Air quality (European AQI, PM2.5, PM10, O₃, NO₂) |
-| **Computer** | **Rules** (which hold, pause) · **Battery care** · On air (microphone / camera / OBS) · OBS Studio (live, recording, scenes) · **Dictation** (speak on the phone, typed on the PC; the app asks for the microphone on first use) · **App console** (Windows: keys and a dial for the app in front, set per app in Settings › General; use the focused app's process name from Task Manager's Details tab; packaged Store apps can all show up as `ApplicationFrameHost` and terminal tabs as `WindowsTerminal`, so a profile for those names covers all of them) · Device batteries (headphones, mice, keyboards) · Docker / Podman (containers, start / stop) · Metric tile · Gauge · Chart · GPU details · Memory & disks · Top processes · Processes · Now playing · Radio · Volume · **Spectrum bars** (Windows: a live spectrum of what the PC is playing, like the classic LED bar visualizers, as bars or a ring) · Shortcut grid · **Big button** (its own picture, label and colour; runs a shortcut or switches a Home Assistant entity, see below) · **Command** (PowerShell / bash / zsh output, refreshed every N seconds) · **Trackpad** (control PC cursor, tap to click, hold to drag, scroll) · **Phone webcam** (the phone's camera as a webcam on the PC: Windows video apps pick it as "OBS Virtual Camera" when OBS Studio is installed, and every system gets an MJPEG stream at `http://127.0.0.1:8765/api/webcam/mjpeg`; tap to switch it on, the app asks for the camera on first use) |
+| **Computer** | **Rules** (which hold, pause) · **Battery care** · On air (microphone / camera / OBS) · OBS Studio (live, recording, scenes) · **Dictation** (speak on the phone, typed on the PC; the app asks for the microphone on first use) · **App console** (Windows: keys and a dial for the app in front, set per app in Settings › General; use the focused app's process name from Task Manager's Details tab; packaged Store apps can all show up as `ApplicationFrameHost` and terminal tabs as `WindowsTerminal`, so a profile for those names covers all of them) · Device batteries (headphones, mice, keyboards) · Docker / Podman (containers, start / stop) · Metric tile · Gauge · Chart · GPU details · Memory & disks · Top processes · Processes · Now playing · Radio · Volume · **Spectrum bars** (Windows: a live spectrum of what the PC is playing, like the classic LED bar visualizers, as bars or a ring) · Shortcut grid · **Big button** (its own picture, label and colour; runs a shortcut or switches a Home Assistant entity, see below) · **Command** (PowerShell / bash / zsh output, refreshed every N seconds) · **Trackpad** (control PC cursor, tap to click, hold to drag, scroll) · **Phone webcam** (the phone's camera as a webcam on the PC: on Windows 11 every app, the Camera app included, picks it as "PhoneBox Camera" once it is installed from Settings › General › Phone webcam on this PC; DirectShow apps can also pick "OBS Virtual Camera" when OBS Studio is installed; every system gets an MJPEG stream at `http://127.0.0.1:8765/api/webcam/mjpeg`; tap to switch it on, the app asks for the camera on first use) |
 | **AI & code** | AI quotas · Quota ring · AI sessions (Claude Code, Codex, Cursor) · **Claude actions** (Approve / Deny / Continue / Retry for Claude Code sessions, see [below](#claude-actions-widget)) · GitHub |
 | **Personal** | **Agenda** (Google / Outlook / iCloud calendars) · Note (edit it from the phone) · Checklist (resets daily) · Counter · Breathe · Quote · Title · Phone battery · **Computers** (switch between paired computers) · **Photo frame** (a slideshow from a photo folder on the PC) |
 | **Web & data** | **Custom HTML** (your own widget, sandboxed) · **Home Assistant** (entities with their own name and icon, tap to switch) · **Pushed value** · **Notifications** (both fed by [webhooks](#webhooks)) · **News feeds** (your RSS and Atom feeds; with its "Open articles on the PC" option, a tap opens the article on the PC) · Hacker News · Exchange rates (ECB) · Crypto prices · Image / webcam · **Camera** (a live picture from an IP camera over RTSP, pulled by ffmpeg on the PC) |
@@ -185,14 +185,23 @@ Tap an AI session to see its model, timing and token details. Token counters des
 the account allowance. Prompt/response text and tool arguments are not included in this panel data.
 
 **Phone webcam, started by the PC.** Turn on the widget's **Start when an app on the PC uses the camera** option
-(off by default) and the phone does the tapping for you: when a video app on the PC opens **OBS Virtual Camera**,
+(off by default) and the phone does the tapping for you: when a video app on the PC opens **PhoneBox Camera** or
+**OBS Virtual Camera**,
 the panel switches to that widget's page (a full-page "Live" page works best) and starts the camera; when the app
 lets go, it stops the camera and goes back to the page it came from. It behaves like a rule that holds its page
 "while active": it waits while you are touching the panel, and other rules can't take the page over during the call.
 Tap the camera off and it stays off until the next call. Until the phone's picture arrives, the app sees a
 "Starting the phone camera…" picture.
 
-What it can see: apps that use OBS Virtual Camera, which are the ones that list DirectShow cameras: Chrome, Edge and
+**PhoneBox Camera** (Windows 11) is a camera of Windows itself, so every app lists it: the Camera app, Settings,
+Teams, Zoom, Discord, browsers. Install it once in Settings › General › **Phone webcam on this PC**: Windows asks
+for permission (the camera's driver goes into Program Files, and Windows' camera service restarts, so a camera in use
+blinks once). After that the agent shows the camera while it runs; quit the agent and the camera goes away with it.
+An app that opens it sees the phone's picture, the "Starting the phone camera…" picture during auto-start, or a dark
+"no signal" picture while the phone's camera is off. Updates of the agent that carry a newer camera show **Update
+PhoneBox Camera** there (one more Windows prompt).
+
+What it can see without PhoneBox Camera: apps that use OBS Virtual Camera, which are the ones that list DirectShow cameras: Chrome, Edge and
 Firefox (Meet, Teams on the web), Discord, Zoom, Teams, Slack, OBS-aware apps. What it can't: the **Windows Camera
 app** (it only lists Media Foundation cameras, so OBS Virtual Camera isn't there), and apps using another camera.
 Windows' own "camera in use" list (the On air widget) doesn't see OBS Virtual Camera either; the agent watches who

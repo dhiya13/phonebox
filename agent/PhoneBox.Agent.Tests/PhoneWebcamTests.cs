@@ -274,3 +274,60 @@ public sealed class PhoneWebcamTests : IDisposable
         Assert.False(Lan.AllowedOverLan(new PathString("/api/webcam/status")));
     }
 }
+
+/// <summary>PhoneBox Camera and OBS Virtual Camera together: both get the pictures, either one's apps count.</summary>
+public sealed class CombinedWebcamOutputTests
+{
+    private sealed class Fake(string state, int readers) : IWebcamOutput
+    {
+        public string State { get; set; } = state;
+        public int Readers { get; set; } = readers;
+        public int Pushed, Stops;
+        public bool Armed, Disposed;
+        public void Push(byte[] jpeg) => Pushed++;
+        public void Stop() => Stops++;
+        public void Arm(bool on) => Armed = on;
+        public void Dispose() => Disposed = true;
+    }
+
+    [Fact]
+    public void PhoneBoxCameraNamesTheStateWhileRegistered()
+    {
+        var win = new Fake("windows", 0);
+        var obs = new Fake("missing", -1);
+        var both = new CombinedWebcamOutput(win, obs);
+        Assert.Equal("windows", both.State);
+        win.State = "absent";
+        Assert.Equal("missing", both.State);
+        obs.State = "obs";
+        Assert.Equal("obs", both.State);
+    }
+
+    [Fact]
+    public void ReadersOfEitherCameraCount()
+    {
+        var win = new Fake("absent", -1);
+        var obs = new Fake("obs", -1);
+        var both = new CombinedWebcamOutput(win, obs);
+        Assert.Equal(-1, both.Readers);
+        obs.Readers = 0;
+        Assert.Equal(0, both.Readers);
+        win.Readers = 2;
+        Assert.Equal(2, both.Readers);
+        obs.Readers = 1;
+        Assert.Equal(3, both.Readers);
+    }
+
+    [Fact]
+    public void BothCamerasGetEverything()
+    {
+        var win = new Fake("windows", 0);
+        var obs = new Fake("obs", 0);
+        var both = new CombinedWebcamOutput(win, obs);
+        both.Push([1]);
+        both.Arm(true);
+        both.Stop();
+        both.Dispose();
+        Assert.True(win.Pushed == 1 && obs.Pushed == 1 && win.Armed && obs.Armed && win.Stops == 1 && obs.Stops == 1 && win.Disposed && obs.Disposed);
+    }
+}

@@ -13,7 +13,7 @@
     <Product>PhoneBox</Product>
     <Company>PhoneBox</Company>
     <Description>PhoneBox desktop agent: feeds the PhoneBox Android desk panel over USB or Wi-Fi.</Description>
-    <Version>0.9.22.20</Version>
+    <Version>0.9.22.21</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
@@ -38,8 +38,17 @@
     <Compile Remove="Unix/**" />
   </ItemGroup>
 
+  <!-- PhoneBox Camera (Windows 11 virtual camera, native/PhoneBoxCamera): carried inside the agent when it was built
+       first, so Settings can install it. Without it the agent still feeds OBS Virtual Camera. -->
+  <PropertyGroup>
+    <PhoneBoxCameraDll>$(MSBuildThisFileDirectory)..\..\native\PhoneBoxCamera\x64\Release\PhoneBoxCamera.dll</PhoneBoxCameraDll>
+  </PropertyGroup>
+  <ItemGroup Condition="$(TargetFramework.Contains('-windows')) And Exists('$(PhoneBoxCameraDll)')">
+    <EmbeddedResource Include="$(PhoneBoxCameraDll)" LogicalName="PhoneBoxCamera.dll" />
+  </ItemGroup>
+
   <ItemGroup Condition="!$(TargetFramework.Contains('-windows'))">
-    <Compile Remove="Tray.cs;JobObject.cs;AudioControl.cs;MediaMonitor.cs;PhoneWebcam.Windows.cs" />
+    <Compile Remove="Tray.cs;JobObject.cs;AudioControl.cs;MediaMonitor.cs;PhoneWebcam.Windows.cs;WindowsCamera.cs" />
   </ItemGroup>
 
   <ItemGroup>

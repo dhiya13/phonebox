@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.9.22.21 — 2026-12-04
+
+**Agent (Windows 11)**
+- **PhoneBox Camera**: the phone webcam as a camera of Windows itself, so every app lists it, the Windows Camera app
+  and Settings included, not only the DirectShow apps that see OBS Virtual Camera. Install it once in Settings ›
+  General › Phone webcam on this PC (one Windows prompt; it goes into Program Files). The agent then shows the camera
+  while it runs and feeds it the phone's picture at 30 frames a second, with a dark "no signal" picture while the
+  phone's camera is off. OBS Virtual Camera keeps working next to it.
+- Auto-start ("Start when an app on the PC uses the camera") also reacts to apps that open PhoneBox Camera.
+- Each agent carries its camera; when it carries a newer one, Settings offers **Update PhoneBox Camera**.
+
+**Panel**
+- The phone webcam widget says "On the computer as PhoneBox Camera" when that camera gets the picture.
+
+**Build**
+- The Windows agent builds the camera's driver (native/PhoneBoxCamera, from Microsoft's virtual camera sample, MIT)
+  with Visual Studio's C++ tools before it is published: tools/build-phonebox-camera.ps1.
+
 ## 0.9.22.20 — 2026-11-28
 
 **Panel**
