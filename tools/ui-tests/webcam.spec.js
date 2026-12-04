@@ -67,6 +67,16 @@ test('the camera starts for its own widget and says it is on the computer', asyn
   expect(errors).toEqual([]);
 });
 
+test('with PhoneBox Camera installed it says so and shows LIVE', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await layout(page, { facing: 'front', quality: 'hd', pc: true });
+  await page.evaluate(() => { window.__next = { state: 'live', pc: 'windows' }; });
+  await page.locator('.wc-power').click();
+  await expect(page.locator('.wc-cap')).toHaveText('On the computer as PhoneBox Camera');
+  await expect(page.locator('.wc-live')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('flipping restarts the running camera with the other one', async ({ page }) => {
   await layout(page, { facing: 'back', quality: 'sd', pc: true });
   await page.evaluate(() => { window.__next = { state: 'live', pc: 'obs' }; });

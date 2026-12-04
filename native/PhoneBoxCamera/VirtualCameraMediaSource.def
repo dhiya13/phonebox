@@ -1,0 +1,7 @@
+EXPORTS
+DllCanUnloadNow = WINRT_CanUnloadNow  PRIVATE
+DllGetClassObject                     PRIVATE
+DllRegisterServer                     PRIVATE
+DllUnregisterServer                   PRIVATE
+PhoneBoxCamera_Start
+PhoneBoxCamera_Stop

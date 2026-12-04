@@ -215,7 +215,7 @@ internal sealed class ObsVirtualCamOutput : IWebcamOutput
     }
 
     /// <summary>What a video app shows until the phone's picture arrives.</summary>
-    private static byte[] IdlePicture()
+    internal static byte[] IdlePicture()
     {
         var nv12 = new byte[Width * Height * 3 / 2];
         using var bmp = new Bitmap(Width, Height, PixelFormat.Format32bppRgb);
@@ -292,7 +292,7 @@ internal sealed class ObsVirtualCamOutput : IWebcamOutput
     }
 
     /// <summary>The phone's JPEG, fitted into the camera's 1280 × 720 with black bars, as NV12.</summary>
-    private bool Decode(byte[] jpeg, byte[] nv12)
+    internal static bool Decode(byte[] jpeg, byte[] nv12)
     {
         try
         {
