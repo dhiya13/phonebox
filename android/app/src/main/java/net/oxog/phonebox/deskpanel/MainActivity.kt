@@ -59,6 +59,7 @@ class MainActivity : Activity(), SensorEventListener {
     private lateinit var stream: AgentStream
     private lateinit var haDirect: HaDirect
     private lateinit var wol: WakeOnLan
+    private lateinit var remoteWake: RemoteWake
     private lateinit var pictureCache: ButtonPictureCache
     @Volatile private var resumed = false
     @Volatile private var volumeKeysFlipPages = true
@@ -80,6 +81,7 @@ class MainActivity : Activity(), SensorEventListener {
         link = AgentLink(this)
         haDirect = HaDirect(this)
         wol = WakeOnLan(this)
+        remoteWake = RemoteWake(wol, link).also { it.start() }
         pictureCache = ButtonPictureCache(this)
         stream = AgentStream(link) { event, data ->
             val js = "window.onAgentStream && window.onAgentStream(${JSONObject.quote(event)}, ${JSONObject.quote(data)})"
@@ -301,6 +303,7 @@ class MainActivity : Activity(), SensorEventListener {
         link.trackpadSocket.close()
         link.close()
         haDirect.close()
+        remoteWake.close()
         wol.close()
         (web.parent as? ViewGroup)?.removeView(web) // a WebView must be detached before destroy()
         web.destroy()
