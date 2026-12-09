@@ -1,3 +1,4 @@
+using NAudio.CoreAudioApi;
 using Windows.Media.Control;
 
 namespace PhoneBox.Agent;
@@ -12,6 +13,49 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     private GlobalSystemMediaTransportControlsSession? _observed;
     private long _revision;
     private string? _shownApp; // the session shown last, kept while it plays
+    private readonly AudibleApps _audible = new();
+    private readonly Dictionary<int, string> _processNames = new();
+
+    /// <summary>Notes which apps are making sound now, from every active output device's per-app peak meters.</summary>
+    private void SampleAudio()
+    {
+        var now = DateTime.UtcNow;
+        try
+        {
+            using var en = new MMDeviceEnumerator();
+            using var devices = en.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
+            foreach (var d in devices)
+            using (d)
+            {
+                try
+                {
+                    var list = d.AudioSessionManager.Sessions;
+                    for (var i = 0; i < list.Count; i++)
+                    using (var s = list[i])
+                    {
+                        try
+                        {
+                            if (s.State != NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateActive) continue;
+                            if (s.AudioMeterInformation.MasterPeakValue <= AudibleApps.SilenceBelow) continue;
+                            var pid = (int)s.GetProcessID;
+                            if (pid != 0) _audible.Heard(ProcessName(pid), now);
+                        }
+                        catch (System.Runtime.InteropServices.COMException) { } // a session can end while it is read
+                    }
+                }
+                catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException) { }
+            }
+        }
+        catch (Exception ex) { log.LogDebug("media: audio levels: {Msg}", ex.Message); }
+    }
+
+    private string ProcessName(int pid)
+    {
+        if (_processNames.TryGetValue(pid, out var n)) return n;
+        try { n = System.Diagnostics.Process.GetProcessById(pid).ProcessName; } catch { n = ""; }
+        if (_processNames.Count > 256) _processNames.Clear();
+        return _processNames[pid] = n;
+    }
 
     /// <summary>
     /// The session to show and control. Windows' "current" session is the one that started last, and it stays current
@@ -94,6 +138,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
 
     private async Task PollCore(CancellationToken ct)
     {
+        SampleAudio();
         var s = PickSession();
         Observe(s);
         _shownApp = s?.SourceAppUserModelId;
@@ -138,7 +183,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
             PosMs: (long)pos.TotalMilliseconds,
             DurMs: (long)Math.Max(0, dur.TotalMilliseconds),
             ArtId: Art is null ? 0 : _art.Id,
-            CanSeek: pb.Controls.IsPlaybackPositionEnabled) { SampledAt = sampledAt };
+            CanSeek: pb.Controls.IsPlaybackPositionEnabled) { SampledAt = sampledAt, Audible = playing || _audible.IsAudible(s.SourceAppUserModelId, DateTime.UtcNow) };
     }
 
     public async Task<bool> Control(string action, long? ms)

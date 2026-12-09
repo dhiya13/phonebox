@@ -1930,7 +1930,8 @@ export function idleNight() {
   return idleNightDue({
     night: cfg.night,
     quietMs: Date.now() - Math.max(lastUserTouch, bootAt),
-    playing: !!media?.playing,
+    // audible: the player's app still makes sound although its session says paused (a browser tab, see AudibleApps.cs)
+    playing: !!(media?.playing || media?.audible),
     prompt: !!(approvals.length || approvalShown),
     waiting: (D.work?.sessions || []).some((s) => s.status === 'waiting'),
     webcam: webcamStreaming(), // the camera running, not just an app holding OBS Virtual Camera open in the background
