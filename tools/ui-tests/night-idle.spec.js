@@ -37,6 +37,42 @@ test('music playing and a waiting Claude session keep the panel awake', async ({
   await expect(page.locator('body')).not.toHaveClass(/\bnight\b/);
 });
 
+test('media holds dim and the night screen off for the first 15 minutes of the same media only', async ({ page }) => {
+  await page.goto('/panel/');
+  const r = await page.evaluate(async () => {
+    const { mediaHoldsAt, MEDIA_HOLD_MS } = await import('/panel/main.js');
+    const song = { app: 'Chrome', title: 'Long stream', artist: 'A', playing: true };
+    const t0 = 1_000_000;
+    const out = {};
+    out.nothing = mediaHoldsAt(null, t0);
+    out.start = mediaHoldsAt(song, t0);
+    out.at14 = mediaHoldsAt(song, t0 + 14 * 60_000);
+    out.at16 = mediaHoldsAt(song, t0 + 16 * 60_000); // the same media for more than 15 minutes: no longer holds
+    out.newTitle = mediaHoldsAt({ ...song, title: 'Next video' }, t0 + 16 * 60_000); // a new title restarts the time
+    // a paused session whose app still makes sound (a browser tab) counts as playing
+    out.audible = mediaHoldsAt({ ...song, title: 'Other', playing: false, audible: true }, t0 + 17 * 60_000);
+    out.paused = mediaHoldsAt({ ...song, title: 'Other', playing: false, audible: false }, t0 + 17 * 60_000);
+    out.limitMin = MEDIA_HOLD_MS / 60_000;
+    return out;
+  });
+  expect(r).toEqual({ nothing: false, start: true, at14: true, at16: false, newTitle: true, audible: true, paused: false, limitMin: 15 });
+});
+
+test('idle dim waits while music plays', async ({ page }) => {
+  // the demo plays music; before, the panel dimmed after idleDimMin anyway
+  await page.clock.install();
+  await page.addInitScript((c) => localStorage.setItem('pb-demo-config', c),
+    JSON.stringify({ ...JSON.parse(config({ enabled: false })), display: { idleReturnSec: 0, idleDimMin: 1 } }));
+  await page.goto('/panel/');
+  await page.locator('[data-id="p"]').waitFor();
+  await page.clock.fastForward(120_000);
+  await expect(page.locator('body')).not.toHaveClass(/\bdimmed\b/);
+  // ... and dims once it stops
+  await page.evaluate(() => fetch('/api/media/pause', { method: 'POST' }));
+  await page.clock.fastForward(5_000);
+  await expect(page.locator('body')).toHaveClass(/\bdimmed\b/);
+});
+
 test('the spectrum widget draws as a ring', async ({ page }) => {
   const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript((c) => localStorage.setItem('pb-demo-config', c),

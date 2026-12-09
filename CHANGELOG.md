@@ -9,6 +9,9 @@
   are making sound (Windows' per-app audio levels) and reports `audible` with the media; the rule and the idle night
   screen count a player whose app made sound in the last 5 seconds as playing. The now-playing widget still shows the
   session's own state.
+- Idle dim waits while media plays too, like the idle night screen. Both wait only for the first 15 minutes of the
+  same media (same app, title and artist): a long video or stream would otherwise keep one picture lit for hours, so
+  after that they come on as usual. A new title starts the 15 minutes again.
 
 ## 0.9.22.21 — 2026-12-04
 

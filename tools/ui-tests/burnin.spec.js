@@ -16,6 +16,8 @@ async function show(page, display) {
   }, display);
   await page.goto('/panel/');
   await expect(page.locator('.w-note').first()).toBeVisible();
+  // the demo plays music, and idle dim now waits while media plays: these tests are about a panel with nothing playing
+  await page.evaluate(() => fetch('/api/media/pause', { method: 'POST' }));
   // Until the stored config arrives the panel runs on its defaults, whose night screen covers 00:30-07:30. Between
   // those hours (on the CI's UTC clock too) a tap would only wake that screen; the next tick clears it.
   await expect(page.locator('body')).not.toHaveClass(/night/);
