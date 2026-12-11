@@ -206,7 +206,8 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
             case "media-playing":
             {
                 var m = media.Snapshot();
-                var ok = m is { Playing: true } && (names.Length == 0 || names.Any(n => m.App.Contains(n, StringComparison.OrdinalIgnoreCase)));
+                // still audible counts as playing: a browser's media session can say paused while another tab plays
+                var ok = m is { PlayingOrAudible: true } && (names.Length == 0 || names.Any(n => m.App.Contains(n, StringComparison.OrdinalIgnoreCase)));
                 return ok ? (true, string.IsNullOrEmpty(m!.Artist) ? m.Title : $"{m.Title} · {m.Artist}") : (false, "");
             }
             case "process-running":

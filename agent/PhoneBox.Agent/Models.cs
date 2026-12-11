@@ -10,6 +10,17 @@ public sealed record MediaSnapshot(string App, string Title, string Artist, stri
     public long SampledAt { get; init; }
 
     /// <summary>
+    /// The player's app made sound in the last few seconds (<see cref="AudibleApps"/>), even if its session says paused:
+    /// a browser's one session can follow a stopped tab while another tab plays. Rules and the idle night screen treat
+    /// it as playing; the now-playing widget keeps showing <see cref="Playing"/>.
+    /// </summary>
+    public bool Audible { get; init; }
+
+    /// <summary>Playing, or its app still audible: what "music or video plays" means for rules and idle.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool PlayingOrAudible => Playing || Audible;
+
+    /// <summary>
     /// How old PosMs is at the moment this is serialized. The phone adds it to what it counts from the arrival, so a
     /// sample that waited for the next 1 s tick (and one a second old when the monitor read it) is not shown late.
     /// </summary>

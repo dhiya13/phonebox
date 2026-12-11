@@ -1921,6 +1921,21 @@ export function parseHM(s) { const [hh, mm] = (s || '0:0').split(':').map(Number
  * you and the phone webcam is off. Any of those, or a tap, ends it.
  */
 const bootAt = Date.now();
+
+/**
+ * Media holds off idle dim and the idle night screen, but only for the first MEDIA_HOLD_MS of the same media: one
+ * long video or stream would otherwise keep the same picture lit for hours. A new title restarts the time; playing
+ * includes "audible" (the player's app still makes sound although its session says paused, see AudibleApps.cs).
+ */
+export const MEDIA_HOLD_MS = 15 * 60_000;
+let holdKey = '', holdSince = 0;
+export function mediaHoldsAt(m, now) {
+  if (!m || !(m.playing || m.audible)) { holdKey = ''; return false; }
+  const key = `${m.app}|${m.title}|${m.artist}`;
+  if (key !== holdKey) { holdKey = key; holdSince = now; }
+  return now - holdSince < MEDIA_HOLD_MS;
+}
+export const mediaHolds = () => mediaHoldsAt(media, Date.now());
 export function idleNightDue({ night, quietMs, playing, prompt, waiting, webcam }) {
   if (night?.idle !== true) return false;
   if (quietMs < Math.max(1, +night.idleMin || 5) * 60_000) return false;
@@ -1930,7 +1945,8 @@ export function idleNight() {
   return idleNightDue({
     night: cfg.night,
     quietMs: Date.now() - Math.max(lastUserTouch, bootAt),
-    playing: !!media?.playing,
+    // playing or audible, for the first 15 minutes of the same media (mediaHolds)
+    playing: mediaHolds(),
     prompt: !!(approvals.length || approvalShown),
     waiting: (D.work?.sessions || []).some((s) => s.status === 'waiting'),
     webcam: webcamStreaming(), // the camera running, not just an app holding OBS Virtual Camera open in the background
@@ -2037,7 +2053,8 @@ export function applyBurnIn() {
     root.setProperty('--shift-y', `${y}px`);
   }
   const after = Math.max(0, Math.floor(+d.idleDimMin || 0)) * 60_000;
-  const dim = after > 0 && !PREVIEW && !nightOn && $('approval').hidden
+  // waits while media plays, like the idle night screen, but only for the first 15 minutes of the same media
+  const dim = after > 0 && !PREVIEW && !nightOn && $('approval').hidden && !mediaHolds()
     && Date.now() - Math.max(lastTouch, lastNav, lastWake) > after;
   if (dim !== dimmed) {
     dimmed = dim;

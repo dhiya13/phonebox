@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.22.23 — 2026-12-09
+
+**Agent (Windows) and panel**
+- Music that still plays isn't taken for stopped any more. A browser gives Windows one media session for all its tabs,
+  and when a second video stops, that session says paused while the first tab keeps playing: the "music or video
+  plays" rule ended (the panel went back home) and the idle night screen came on. The agent now also reads which apps
+  are making sound (Windows' per-app audio levels) and reports `audible` with the media; the rule and the idle night
+  screen count a player whose app made sound in the last 5 seconds as playing. The now-playing widget still shows the
+  session's own state.
+- Idle dim waits while media plays too, like the idle night screen. Both wait only for the first 15 minutes of the
+  same media (same app, title and artist): a long video or stream would otherwise keep one picture lit for hours, so
+  after that they come on as usual. A new title starts the 15 minutes again.
+
 ## 0.9.22.22 — 2026-12-08
 
 **Panel (Android)**

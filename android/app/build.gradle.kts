@@ -17,8 +17,8 @@ android {
         applicationId = "net.oxog.phonebox.deskpanel"
         minSdk = 21 // Android 5.0; see CONTRIBUTING.md before changing it
         targetSdk = 35
-        versionCode = 65
-        versionName = "0.9.22.22" // this fork: upstream 0.9.22 + build 22
+        versionCode = 66
+        versionName = "0.9.22.23" // this fork: upstream 0.9.22 + build 23
     }
 
     signingConfigs {
