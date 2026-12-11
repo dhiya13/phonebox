@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.22.22 — 2026-12-08
+
+**Panel (Android)**
+- **Remote wake**: the panel phone serves a small Wake page on port 8790 to Tailscale peers only. From another phone
+  on the same tailnet, open `http://<panel phone's Tailscale address>:8790`, see whether the PC is on and tap
+  **Wake PC**: the panel phone, which sits on the PC's network, sends the Wake-on-LAN packet for it.
+
 ## 0.9.22.21 — 2026-12-04
 
 **Agent (Windows 11)**
