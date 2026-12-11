@@ -124,6 +124,11 @@ Assistant directly whenever the agent does not answer.
     device**) and turn off **ErP** / **Deep Sleep**, which cut power to the network card;
   - Fast Startup can stop wake from a full shutdown on some boards: turn it off in Control Panel › Power Options ›
     Choose what the power buttons do if waking works from sleep but not from shut down.
+  - **From anywhere**: magic packets do not cross Tailscale, so the panel phone relays them. While the panel runs it
+    serves a Wake page on port 8790, to Tailscale peers only (and nobody else on the Wi-Fi): on another phone in the
+    same tailnet open `http://<panel phone's Tailscale address>:8790` (add it to the home screen), check that the PC
+    shows *off* and tap **Wake PC**. Keep Tailscale on the panel phone connected (Always-on VPN) and the phone on a
+    wall charger, since a PC's USB ports may lose power once it is off.
 
 - **PC lighting**: one tap switches the PC's RGB between rainbow and dark: motherboard and its ARGB headers (fans,
   strips), GPU, mouse and whatever else [OpenRGB](https://openrgb.org) supports. Install OpenRGB (the portable zip in
