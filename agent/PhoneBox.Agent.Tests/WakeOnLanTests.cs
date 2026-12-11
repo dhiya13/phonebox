@@ -71,4 +71,44 @@ public class WakeOnLanTests
         }
         finally { File.Delete(path); }
     }
+
+    [Theory]
+    [InlineData(" 192.168.1.14 ", "192.168.1.14")]
+    [InlineData("10.0.0.1", "10.0.0.1")]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    [InlineData("router.lan", null)]
+    [InlineData("192.168.1", null)]          // .NET would read this as 192.168.0.1
+    [InlineData("14", null)]
+    [InlineData("255.255.255.255", null)]    // a broadcast, which the phone sends anyway
+    [InlineData("127.0.0.1", null)]
+    [InlineData("0.0.0.0", null)]
+    [InlineData("fe80::1", null)]
+    [InlineData("192.168.1.300", null)]
+    public void TheRelayIsAPlainIpv4AddressOrNothing(string? input, string? expected) =>
+        Assert.Equal(expected, WakeOnLan.NormalizeRelay(input));
+
+    [Fact]
+    public void TheRelayIsSavedTidiedAndHandedToThePhone()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"phonebox-wol-{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllText(path, "{}");
+            var store = new ConfigStore(path);
+            Assert.Null(store.Get().Wol.Relay); // off by default
+            Assert.Null(store.Save("""{ "wol": { "relay": " 192.168.1.14 " } }"""));
+            Assert.Equal("192.168.1.14", store.Get().Wol.Relay);
+
+            var target = new WakeOnLan.Target("C8:7F:54:A8:9B:72", "192.168.88.255", "192.168.88.254", "Ethernet");
+            var json = System.Text.Json.JsonSerializer.Serialize(WakeOnLan.Describe(target, store.Get().Wol.Relay));
+            Assert.Contains("\"relay\":\"192.168.1.14\"", json);
+            Assert.Contains("\"broadcast\":\"192.168.88.255\"", json);
+
+            Assert.Null(store.Save("""{ "wol": { "relay": "not an address" } }"""));
+            Assert.Null(store.Get().Wol.Relay);
+            Assert.Contains("\"relay\":null", System.Text.Json.JsonSerializer.Serialize(WakeOnLan.Describe(null, null)));
+        }
+        finally { File.Delete(path); }
+    }
 }

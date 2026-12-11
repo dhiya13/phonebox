@@ -50,13 +50,29 @@ public static class WakeOnLan
         }
     }
 
-    /// <summary>GET /api/wol: this computer's target, or nulls when no adapter qualifies.</summary>
-    public static object Describe()
+    /// <summary>
+    /// GET /api/wol: this computer's target, or nulls when no adapter qualifies, and <paramref name="relay"/> (Settings ›
+    /// wol.relay), the address the phone also sends the packet to straight, for a PC behind a router.
+    /// </summary>
+    public static object Describe(string? relay = null)
     {
         Target? t;
         try { t = Pick(Adapters()); } catch (NetworkInformationException) { t = null; }
-        return t is null ? new { mac = (string?)null, broadcast = (string?)null, address = (string?)null, name = (string?)null }
-            : new { mac = (string?)t.Mac, broadcast = (string?)t.Broadcast, address = (string?)t.Address, name = (string?)t.Name };
+        return Describe(t, relay);
+    }
+
+    public static object Describe(Target? t, string? relay) => t is null
+        ? new { mac = (string?)null, broadcast = (string?)null, address = (string?)null, name = (string?)null, relay }
+        : new { mac = (string?)t.Mac, broadcast = (string?)t.Broadcast, address = (string?)t.Address, name = (string?)t.Name, relay };
+
+    /// <summary>A usable relay address: a plain IPv4 address (not a broadcast, loopback or "any"), else null.</summary>
+    public static string? NormalizeRelay(string? s)
+    {
+        var v = s?.Trim();
+        if (string.IsNullOrEmpty(v) || !IPAddress.TryParse(v, out var ip) || ip.AddressFamily != AddressFamily.InterNetwork) return null;
+        if (IPAddress.IsLoopback(ip) || ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.Broadcast)) return null;
+        // TryParse takes "1" or "1.2" as short forms; only the full dotted form is meant
+        return v.Count(ch => ch == '.') == 3 ? ip.ToString() : null;
     }
 
     public static string FormatMac(byte[] mac) => string.Join(':', mac.Select(b => b.ToString("X2")));

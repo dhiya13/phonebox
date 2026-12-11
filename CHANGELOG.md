@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.22.24 — 2026-12-11
+
+**Agent (Windows) and panel**
+- **Wake this PC** works for a PC behind its own router. When the phone's Wi-Fi comes from the ISP's modem and the PC is
+  plugged into a second router (a MikroTik, say), the wake packet's broadcasts stopped at that router and the PC never
+  heard them. The button has a new **Router address** (Settings › the button › Router address, saved as `wol.relay`):
+  the phone now also sends the packet straight to that address, on ports 9 and 7, and the router forwards UDP port 9
+  to the PC. The remote Wake page (port 8790) sends it the same way.
+
 ## 0.9.22.23 — 2026-12-09
 
 **Agent (Windows) and panel**

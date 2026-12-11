@@ -38,6 +38,8 @@ public sealed class AgentConfig
     /// <summary>Home Assistant address and long-lived access token (the token never goes to the phone).</summary>
     public HomeAssistantConfig HomeAssistant { get; set; } = new();
     public LightingConfig Lighting { get; set; } = new();
+    /// <summary>Wake this PC: an address the phone also sends the magic packet to (a router forwarding it to the PC).</summary>
+    public WolConfig Wol { get; set; } = new();
     /// <summary>OBS Studio's WebSocket server (obs-websocket 5).</summary>
     public ObsConfig Obs { get; set; } = new();
     /// <summary>Discord desktop app (local IPC): the developer application's client id and secret (the secret never goes to the phone).</summary>
@@ -223,6 +225,17 @@ public sealed class LightingConfig
     /// the fans and strips on them. A safe upper bound works; the exact count makes the rainbow tighter.
     /// </summary>
     public int ArgbLeds { get; set; } = 120;
+}
+
+/// <summary>Wake this PC (Big button): where the phone sends the magic packet besides the broadcasts.</summary>
+public sealed class WolConfig
+{
+    /// <summary>
+    /// An IPv4 address the phone also sends the packet to, straight (unicast), on ports 9 and 7. For a PC behind a router
+    /// the phone's Wi-Fi isn't on: the router's address on the phone's network, with UDP port 9 forwarded to the PC
+    /// (broadcasts don't cross routers, and routers rarely forward them). Empty = broadcasts only.
+    /// </summary>
+    public string? Relay { get; set; }
 }
 
 public sealed class LanConfig
@@ -678,6 +691,8 @@ public sealed partial class ConfigStore(string path)
         c.Lighting ??= new();
         c.Lighting.ArgbLeds = Math.Clamp(c.Lighting.ArgbLeds, 1, 500);
         c.Lighting.OpenRgbPath = string.IsNullOrWhiteSpace(c.Lighting.OpenRgbPath) ? null : c.Lighting.OpenRgbPath.Trim().Trim('"');
+        c.Wol ??= new();
+        c.Wol.Relay = WakeOnLan.NormalizeRelay(c.Wol.Relay);
         c.HomeAssistant.Url = string.IsNullOrWhiteSpace(c.HomeAssistant.Url) ? null : c.HomeAssistant.Url.Trim().TrimEnd('/');
         c.HomeAssistant.Token = string.IsNullOrWhiteSpace(c.HomeAssistant.Token) ? null : c.HomeAssistant.Token.Trim();
         c.HomeAssistant.PhoneUrl = string.IsNullOrWhiteSpace(c.HomeAssistant.PhoneUrl) ? null : c.HomeAssistant.PhoneUrl.Trim().TrimEnd('/');

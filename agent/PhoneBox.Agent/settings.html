@@ -1890,6 +1890,11 @@ function buttonActionEditor(w, set) {
       hint.textContent = j.mac ? t('s.btn.wolHint', { adapter: `${j.name} (${j.mac}, ${j.address})` }) : t('s.btn.wolNone');
     }).catch(() => { hint.textContent = t('s.btn.wolNone'); });
     box.append(hint);
+    // a PC behind its own router: the phone also sends the packet to that router, which forwards UDP port 9 here
+    box.append(h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, t('s.btn.wolRelay')),
+      h('input', { type: 'text', id: 'wol-relay', value: cfg.wol?.relay || '', placeholder: '192.168.1.14', spellcheck: 'false', maxlength: 15,
+        inputmode: 'decimal', onchange: (e) => { setPath(cfg, 'wol.relay', e.target.value.trim() || null); changed(); } }),
+      h('span', { class: 'hint' }, t('s.btn.wolRelayHint'))));
   } else if (!ha) {
     box.append(h('div', { class: 'field' }, h('label', {}, t('s.btn.shortcut')),
       h('select', { onchange: (e) => { set('id', e.target.value); renderInspector(); } }, h('option', { value: '' }, t('s.js.firstShortcut')),
