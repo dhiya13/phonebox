@@ -559,7 +559,7 @@ app.MapGet("/api/ha/direct", (ConfigStore cfg) => Results.Json(HomeAssistant.Dir
 // Wake this PC (Big button): the wired adapter's MAC and broadcast address, for the phone to wake this computer with
 // while it is off. The phone sends the packet itself (it intercepts POST /api/wol/wake); a panel that reaches this
 // agent instead is talking to a computer that is on.
-app.MapGet("/api/wol", () => Results.Json(WakeOnLan.Describe()));
+app.MapGet("/api/wol", (ConfigStore cfg) => Results.Json(WakeOnLan.Describe(cfg.Get().Wol.Relay)));
 app.MapPost("/api/wol/wake", () => Results.Json(new { ok = true, awake = true }));
 // Settings › General › Ping & network: the connected adapters to pick from (local only, not on the Wi-Fi list)
 app.MapGet("/api/network/adapters", (ConfigStore cfg) => Results.Json(SystemMonitor.Adapters(cfg.Get().Ping.Adapters)));

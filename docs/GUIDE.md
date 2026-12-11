@@ -116,7 +116,14 @@ Assistant directly whenever the agent does not answer.
   packet" itself (UDP broadcast to ports 9 and 7 on its Wi-Fi network, around a VPN such as Tailscale when the VPN
   allows it). While the PC is on, the phone learns the hardware (MAC) address and network of its wired adapter (the
   settings show which one: physical adapters only, wired before Wi-Fi), so connect once after adding the button. The
-  phone has to be on the same network as the PC. For the PC to listen while it is off:
+  phone has to be on the same network as the PC, or reach a router that forwards the packet to it:
+  - **PC behind its own router** (the phone's Wi-Fi comes from the ISP's modem, the PC is plugged into a second router
+    such as a MikroTik): broadcasts stop at that router. On the router, forward UDP port 9 arriving from the modem's
+    network to the PC and pin the PC's address to its MAC (a static ARP entry: a router forgets an address once the PC
+    is off). Then type the router's address on the modem's network in the button's **Router address**; the phone also
+    sends the packet straight there (it learns the change the next time it reaches the PC, within ten minutes).
+
+  For the PC to listen while it is off:
   - in **Device Manager › Network adapters ›** your Ethernet adapter **› Advanced**, set **Wake on Magic Packet** to
     Enabled (Realtek adapters also have **Shutdown Wake-On-Lan**: Enabled), and on **Power Management** tick **Allow
     this device to wake the computer**;

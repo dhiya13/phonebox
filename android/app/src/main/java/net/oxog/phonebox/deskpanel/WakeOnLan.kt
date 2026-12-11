@@ -19,7 +19,8 @@ import java.util.concurrent.Executors
  * address) about every ten minutes and keeps it; POST /api/wol/wake from the panel never reaches the agent and is
  * answered here. The packet goes out as UDP broadcast on ports 9 and 7, on the Wi-Fi network itself (not through a
  * VPN such as Tailscale, when the VPN lets apps bypass it), to the PC's network broadcast, the Wi-Fi network's own
- * broadcast and 255.255.255.255.
+ * broadcast and 255.255.255.255, and straight to the relay address when one is set (the router in front of a PC that
+ * isn't on the phone's Wi-Fi network, forwarding UDP port 9 to it).
  */
 class WakeOnLan(private val context: Context) {
 
@@ -50,8 +51,12 @@ class WakeOnLan(private val context: Context) {
     fun apply(j: JSONObject) {
         val mac = j.optString("mac")
         if (parseMac(mac) == null) return
-        prefs.edit().putString("mac", mac).putString("broadcast", j.optString("broadcast"))
-            .putString("name", j.optString("name")).apply()
+        val e = prefs.edit().putString("mac", mac).putString("broadcast", j.optString("broadcast"))
+            .putString("name", j.optString("name"))
+        // the router in front of the PC (Settings › Wake this PC); an agent that sends none clears it
+        val relay = if (j.isNull("relay")) "" else j.optString("relay").trim()
+        if (parseIpv4(relay) != null) e.putString("relay", relay) else e.remove("relay")
+        e.apply()
     }
 
     fun close() = background.shutdownNow()
@@ -66,6 +71,9 @@ class WakeOnLan(private val context: Context) {
         prefs.getString("broadcast", null)?.takeIf { it.isNotBlank() }?.let { runCatching { targets.add(InetAddress.getByName(it)) } }
         wifi?.let { wifiBroadcast(it) }?.let { targets.add(it) }
         targets.add(InetAddress.getByName("255.255.255.255"))
+        // a PC behind a router: broadcasts stop at the router, so the packet also goes straight to it, and it forwards
+        // UDP port 9 to the PC
+        parseIpv4(prefs.getString("relay", null))?.let { targets.add(InetAddress.getByAddress(it)) }
         var sent = 0
         try {
             DatagramSocket().use { socket ->
@@ -115,6 +123,19 @@ class WakeOnLan(private val context: Context) {
             val hex = s?.replace(":", "")?.replace("-", "")?.trim() ?: return null
             if (hex.length != 12 || !hex.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) return null
             return ByteArray(6) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+        }
+
+        /** A dotted IPv4 address as 4 bytes, without a DNS lookup; anything else is null. */
+        fun parseIpv4(s: String?): ByteArray? {
+            val parts = s?.trim()?.split('.') ?: return null
+            if (parts.size != 4) return null
+            val b = ByteArray(4)
+            for (i in 0 until 4) {
+                val n = parts[i].toIntOrNull() ?: return null
+                if (parts[i].length !in 1..3 || n !in 0..255) return null
+                b[i] = n.toByte()
+            }
+            return b
         }
 
         fun magicPacket(mac: ByteArray): ByteArray {
