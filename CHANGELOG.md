@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.22.25 — 2026-12-12
+
+**Agent (Windows)**
+- The now-playing widget goes back to the video that still plays. Chrome gives Windows one media session for all its
+  tabs: with a stream playing in one tab, a second video that ends leaves that session on the second one, paused, and
+  the widget showed it paused while the stream played on. The agent now remembers what the same app was playing when
+  the second one started; when the session says paused but the app keeps making sound past the pause (1.5 s), the
+  widget shows the earlier media as playing, with its own cover and without a position (Windows can't tell it). Its
+  play / pause buttons do nothing meanwhile: Windows only reaches the stopped tab, and they would start that one.
+
 ## 0.9.22.24 — 2026-12-11
 
 **Agent (Windows) and panel**

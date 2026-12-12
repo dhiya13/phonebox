@@ -33,6 +33,17 @@ public sealed class AudibleApps(TimeSpan? window = null)
             return names.Any(n => _heard.TryGetValue(n, out var at) && now - at <= _window);
     }
 
+    /// <summary>When the app behind media session <paramref name="appId"/> last made sound, or null when it never has.</summary>
+    public DateTime? LastHeard(string? appId)
+    {
+        if (string.IsNullOrWhiteSpace(appId)) return null;
+        DateTime? last = null;
+        lock (_gate)
+            foreach (var n in ProcessNamesFor(appId))
+                if (_heard.TryGetValue(n, out var at) && (last is null || at > last)) last = at;
+        return last;
+    }
+
     /// <summary>The process names a media session's AppUserModelId can play its sound from.</summary>
     public static string[] ProcessNamesFor(string appId)
     {

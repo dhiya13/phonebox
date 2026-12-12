@@ -1,0 +1,92 @@
+using PhoneBox.Agent;
+using Xunit;
+
+/// <summary>The now-playing widget when a browser's one session follows a tab that stopped while another plays on.</summary>
+public class MediaFallbackTests
+{
+    private static readonly DateTime T0 = new(2026, 12, 12, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly AlbumArt ArtA = new([1, 2, 3], "image/jpeg");
+    private static readonly AlbumArt ArtB = new([4, 5, 6], "image/jpeg");
+
+    private static MediaSnapshot M(string title, bool playing, bool audible, int artId = 0, string app = "Chrome") =>
+        new(app, title, "Channel", "", playing, 61_000, 120_000, artId, true) { Audible = playing || audible };
+
+    private static DateTime At(double s) => T0.AddSeconds(s);
+
+    [Fact]
+    public void ASecondVideoThatEndsGivesTheScreenBackToTheFirstOneStillPlaying()
+    {
+        var f = new MediaFallback();
+        f.Pick(M("Stream A", true, true, 1), ArtA, At(0), At(0));
+        f.Pick(M("Short B", true, true, 2), ArtB, At(1), At(1));
+        // B ends: the session stays on it, paused, while A's tab keeps making sound
+        var first = f.Pick(M("Short B", false, true, 2), ArtB, At(2), At(2));
+        Assert.Equal("Short B", first!.Media.Title); // not before the pause's own tail is over
+        Assert.False(first.Media.Playing);
+        var shown = f.Pick(M("Short B", false, true, 2), ArtB, At(4), At(4));
+        Assert.True(f.Active);
+        Assert.Equal("Stream A", shown!.Media.Title);
+        Assert.True(shown.Media.Playing);
+        Assert.Equal(1, shown.Media.ArtId);
+        Assert.Same(ArtA, shown.Art);
+        Assert.False(shown.Media.CanSeek);
+        Assert.Equal(0, shown.Media.DurMs); // no position the session can tell
+    }
+
+    [Fact]
+    public void PausingTheOnlyVideoShowsItPaused()
+    {
+        var f = new MediaFallback();
+        f.Pick(M("Stream A", true, true), null, At(0), At(0));
+        f.Pick(M("Short B", true, true), null, At(1), At(1));
+        // B paused and A had stopped before: the sound ends with the pause (its tail stays inside the window)
+        for (var s = 2; s <= 6; s++)
+        {
+            var shown = f.Pick(M("Short B", false, true), null, At(2.5), At(s));
+            Assert.False(f.Active);
+            Assert.Equal("Short B", shown!.Media.Title);
+            Assert.False(shown.Media.Playing);
+        }
+        // the app goes quiet: what played underneath is forgotten
+        f.Pick(M("Short B", false, false), null, At(2.5), At(8));
+        Assert.Equal("Short B", f.Pick(M("Short B", false, true), null, At(20), At(20))!.Media.Title);
+    }
+
+    [Fact]
+    public void WhenTheSessionComesBackToTheFirstVideoItIsShownAsItIs()
+    {
+        var f = new MediaFallback();
+        f.Pick(M("Stream A", true, true), null, At(0), At(0));
+        f.Pick(M("Short B", true, true), null, At(1), At(1));
+        f.Pick(M("Short B", false, true), null, At(5), At(2));
+        Assert.True(f.Pick(M("Short B", false, true), null, At(5), At(5))!.Media.Playing);
+        var back = f.Pick(M("Stream A", true, true), null, At(6), At(6));
+        Assert.False(f.Active);
+        Assert.Equal(61_000, back!.Media.PosMs); // the session's own position again
+        // A pauses later with nothing underneath: paused
+        Assert.False(f.Pick(M("Stream A", false, true), null, At(9), At(9))!.Media.Playing);
+    }
+
+    [Fact]
+    public void AnotherAppIsNeverShownInPlaceOfTheSession()
+    {
+        var f = new MediaFallback();
+        f.Pick(M("Song", true, true, app: "Spotify"), null, At(0), At(0));
+        f.Pick(M("Video", true, true), null, At(1), At(1));
+        var shown = f.Pick(M("Video", false, true), null, At(9), At(9));
+        Assert.False(f.Active);
+        Assert.Equal("Video", shown!.Media.Title);
+        Assert.Null(f.Pick(null, null, null, At(10)));
+    }
+
+    [Fact]
+    public void AudibleAppsTellsWhenAnAppWasLastHeard()
+    {
+        var a = new AudibleApps();
+        Assert.Null(a.LastHeard("Chrome"));
+        a.Heard("chrome.exe", At(3));
+        a.Heard("spotify", At(9));
+        Assert.Equal(At(3), a.LastHeard("Chrome"));
+        Assert.Null(a.LastHeard(null));
+    }
+}
