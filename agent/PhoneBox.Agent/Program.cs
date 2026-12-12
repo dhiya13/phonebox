@@ -489,6 +489,7 @@ object State(IServiceProvider sp, long? ev)
         audio = sp.GetRequiredService<AudioControl>().Snapshot(),
         ping = sp.GetRequiredService<PingMonitor>().Snapshot(),
         rules = sp.GetRequiredService<RuleEngine>().Active(),
+        ruleHolds = sp.GetRequiredService<RuleEngine>().Holding(),
         rulesPaused = sp.GetRequiredService<RuleEngine>().PausedUntil(),
         privacy = sp.GetRequiredService<PrivacyMonitor>().Snapshot(),
         webcamWanted = sp.GetRequiredService<PhoneWebcam>().Wanted,

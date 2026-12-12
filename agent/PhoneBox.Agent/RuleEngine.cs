@@ -81,11 +81,12 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
             }
             _states.Remove(key);
         }
-        if (paused) { _active = []; return; }
+        if (paused) { _active = []; _holding = []; return; }
 
         var now = Environment.TickCount64;
         var clock = DateTime.Now;
         var active = new List<string>();
+        var holding = new List<JsonElement>();
         foreach (var (key, rule) in keys)
         {
             if (!_states.TryGetValue(key, out var st)) _states[key] = st = new RuleState(rule);
@@ -111,9 +112,25 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                 if (rule.WhileActive) Undo(rule);
             }
             if (st.Active) active.Add(rule.Id);
+            if (st.Active && rule.WhileActive && rule.Then == "goto" && !string.IsNullOrWhiteSpace(rule.Page)) holding.Add(GotoData(rule, ""));
         }
         _active = [.. active];
+        _holding = [.. holding];
     }
+
+    /// <summary>
+    /// The "go to a page while active" rules that hold now, as their goto events say it: a panel that starts (an app update,
+    /// a restart, the USB link coming back) missed those events and asks for the pages itself.
+    /// </summary>
+    public IReadOnlyList<JsonElement> Holding() => _holding;
+
+    private volatile JsonElement[] _holding = [];
+
+    private static JsonElement GotoData(RuleConfig r, string detail) => JsonSerializer.SerializeToElement(new
+    {
+        page = r.Page, rule = r.Id, hold = r.WhileActive, name = r.Name.Length > 0 ? r.Name : null,
+        detail, priority = r.Priority, countdown = r.CountdownSec,
+    });
 
     /// <summary>The rule's extra conditions: only on some days, only at some hours.</summary>
     public static bool Allowed(RuleConfig r, DateTime now) =>
@@ -145,11 +162,7 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
         switch (r.Then)
         {
             case "goto" when !string.IsNullOrWhiteSpace(r.Page):
-                push.Emit("goto", JsonSerializer.SerializeToElement(new
-                {
-                    page = r.Page, rule = r.Id, hold = r.WhileActive, name = r.Name.Length > 0 ? r.Name : null,
-                    detail, priority = r.Priority, countdown = r.CountdownSec,
-                }));
+                push.Emit("goto", GotoData(r, detail));
                 break;
             case "notify":
                 var title = r.Name.Length > 0 ? r.Name : "PhoneBox";

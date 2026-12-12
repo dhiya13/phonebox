@@ -15,6 +15,8 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     private string? _shownApp; // the session shown last, kept while it plays
     private readonly AudibleApps _audible = new();
     private readonly Dictionary<int, string> _processNames = new();
+    private readonly MediaFallback _fallback = new();
+    private volatile AlbumArt? _shownArt; // the earlier media's own cover while MediaFallback shows it
 
     /// <summary>Notes which apps are making sound now, from every active output device's per-app peak meters.</summary>
     private void SampleAudio()
@@ -78,7 +80,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         catch { return false; }
     }
 
-    public AlbumArt? Art => _art.Current;
+    public AlbumArt? Art => _shownArt ?? _art.Current;
     public MediaSnapshot? Snapshot() => _snap;
 
     protected override async Task ExecuteAsync(CancellationToken ct)
@@ -142,7 +144,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         var s = PickSession();
         Observe(s);
         _shownApp = s?.SourceAppUserModelId;
-        if (s is null) { _snap = null; _art.Clear(); return; }
+        if (s is null) { _snap = null; _art.Clear(); _fallback.Pick(null, null, null, DateTime.UtcNow); _shownArt = null; return; }
         var revision = Interlocked.Read(ref _revision);
 
         var props = await s.TryGetMediaPropertiesAsync();
@@ -174,7 +176,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         if (dur > TimeSpan.Zero && pos > dur) pos = dur;
         if (pos < TimeSpan.Zero) pos = TimeSpan.Zero;
 
-        _snap = new MediaSnapshot(
+        var raw = new MediaSnapshot(
             App: FriendlyApp(s.SourceAppUserModelId),
             Title: props.Title ?? "",
             Artist: props.Artist ?? "",
@@ -184,6 +186,10 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
             DurMs: (long)Math.Max(0, dur.TotalMilliseconds),
             ArtId: Art is null ? 0 : _art.Id,
             CanSeek: pb.Controls.IsPlaybackPositionEnabled) { SampledAt = sampledAt, Audible = playing || _audible.IsAudible(s.SourceAppUserModelId, DateTime.UtcNow) };
+        // a browser's session stuck on a tab that stopped while an earlier tab plays on: show the earlier one
+        var shown = _fallback.Pick(raw, _art.Current, _audible.LastHeard(s.SourceAppUserModelId), DateTime.UtcNow);
+        _shownArt = _fallback.Active ? shown?.Art : null;
+        _snap = shown?.Media;
     }
 
     public async Task<bool> Control(string action, long? ms)
@@ -196,6 +202,8 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
             if (action == "playpause") { Keys.Tap(Keys.VK_MEDIA_PLAY_PAUSE); return true; }
             return false;
         }
+        // the screen shows an earlier tab the session can't reach: play / pause would start the stopped one instead
+        if (_fallback.Active) return false;
         var ok = action switch
         {
             "playpause" => await s.TryTogglePlayPauseAsync(),
