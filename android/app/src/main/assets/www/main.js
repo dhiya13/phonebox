@@ -2256,6 +2256,9 @@ function pcOffWatch(on) {
 }
 const idleHome = () => (pcOff && pcOffIndex() >= 0 ? pcOffIndex() : homeIndex());
 
+const panelStart = Date.now();
+const startAsked = new Set();   // rules already holding a page when this panel started, whose page was asked for
+
 export function applyState(s, replayGen = null) {
   lastStateAt = Date.now();
   // compares the agent's wall clock across responses: if the PC's clock steps back (NTP), polled events are
@@ -2281,6 +2284,15 @@ export function applyState(s, replayGen = null) {
   // (the webcam auto-start holds its page like a rule, for as long as the agent says an app reads the camera)
   const active = Array.isArray(s.rules) && s.webcamWanted && webcamHolds() ? [...s.rules, 'webcam'] : s.rules;
   if (ruleHold && Array.isArray(active) && !active.includes(ruleHold.rule) && Date.now() - ruleHold.at > 8000) requestBack(ruleHold.rule);
+  // a panel that just started (an app update, a restart) missed the goto events of rules that already hold their page:
+  // it asks for those pages itself, each once, as soon as the page is known (the config can arrive after the first states)
+  if (Array.isArray(s.ruleHolds) && Date.now() - panelStart < 30_000) {
+    for (const h of s.ruleHolds) {
+      if (!h?.rule || startAsked.has(h.rule) || resolvePage(h.page) < 0) continue;
+      startAsked.add(h.rule);
+      if (!navQueue.some((r) => r.rule === h.rule) && ruleHold?.rule !== h.rule) requestPage(h);
+    }
+  }
   if (s.webcamWanted !== undefined && !PREVIEW) autoWebcam(s.webcamWanted);
   rulesPaused = s.rulesPaused || null;
   if (!$('overview').hidden) renderRulesBtn();

@@ -80,6 +80,45 @@ public class MediaFallbackTests
     }
 
     [Fact]
+    public void ATabThatHadAlreadyStoppedDoesNotHideTheStreamStillPlaying()
+    {
+        var f = new MediaFallback();
+        f.Pick(M("Stream A", true, true, 1), ArtA, At(0), At(0));
+        // Chrome's session jumps straight to a short that had stopped: never seen playing
+        f.Pick(M("Short B", false, true, 2), ArtB, At(1), At(1));
+        var shown = f.Pick(M("Short B", false, true, 2), ArtB, At(3), At(3));
+        Assert.True(f.Active);
+        Assert.Equal("Stream A", shown!.Media.Title);
+        Assert.Same(ArtA, shown.Art);
+    }
+
+    [Fact]
+    public void PausingTheStreamItselfShowsItPaused()
+    {
+        var f = new MediaFallback();
+        f.Pick(M("Stream A", true, true), null, At(0), At(0));
+        for (var s = 1; s <= 4; s++)
+        {
+            var shown = f.Pick(M("Stream A", false, true), null, At(1.2), At(s)); // only the pause's own tail
+            Assert.False(f.Active);
+            Assert.False(shown!.Media.Playing);
+        }
+    }
+
+    [Fact]
+    public void ASessionThatDropsForAMomentDoesNotForgetWhatPlays()
+    {
+        var f = new MediaFallback();
+        f.Pick(M("Stream A", true, true, 1), ArtA, At(0), At(0));
+        f.Pick(M("Short B", true, true, 2), ArtB, At(1), At(1));
+        Assert.Null(f.Pick(null, null, At(2), At(2))); // Chrome recreates its session as the tab changes
+        f.Pick(M("Short B", false, true, 2), ArtB, At(3), At(3));
+        var shown = f.Pick(M("Short B", false, true, 2), ArtB, At(5), At(5));
+        Assert.True(f.Active);
+        Assert.Equal("Stream A", shown!.Media.Title);
+    }
+
+    [Fact]
     public void AudibleAppsTellsWhenAnAppWasLastHeard()
     {
         var a = new AudibleApps();

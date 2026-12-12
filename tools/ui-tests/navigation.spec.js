@@ -37,6 +37,23 @@ const emit = (page, kind, data) => page.evaluate(([k, d]) => window.PhoneBoxDemo
 // the demo's agent never lists this rule as active, like a rule that has ended
 const holdThree = (page) => emit(page, 'goto', { page: 'three', rule: 'r1', name: 'R1', hold: true, countdown: 0, priority: 5 });
 
+test('a panel that starts while a rule holds a page goes to that page', async ({ page }) => {
+  // the agent lists the music rule as holding (the demo always lists 'music' as active), as after an app update
+  await page.addInitScript(() => localStorage.setItem('pb-demo-rule-holds', JSON.stringify([
+    { page: 'three', rule: 'music', name: 'Music', hold: true, priority: 6, countdown: 0, detail: '' }])));
+  await show(page);
+  await stepUntil(page, async () => (await activeDot(page)) === 2);
+  // it holds the page like the live rule: no idle return while the rule stays listed
+  await step(page, 30_000);
+  expect(await activeDot(page)).toBe(2);
+});
+
+test('a panel that starts with no rule holding stays on its first page', async ({ page }) => {
+  await show(page);
+  await step(page, 10_000);
+  expect(await activeDot(page)).toBe(0);
+});
+
 test('Stay on "Back to" after a rule ends keeps the page', async ({ page }) => {
   await show(page);
   await holdThree(page);

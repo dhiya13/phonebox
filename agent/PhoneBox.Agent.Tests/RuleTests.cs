@@ -162,6 +162,50 @@ public class RuleTests
         }
     }
 
+    [Fact]
+    public void RulesHoldingAPageAreListedForAPanelThatStartsLater()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"phonebox-rule-holds-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(dir);
+        PushStore? push = null;
+        try
+        {
+            var cfgPath = Path.Combine(dir, "config.json");
+            File.WriteAllText(cfgPath, """
+            { "pages": [ { "id": "home", "title": "Home" }, { "id": "music", "title": "Music" } ],
+              "rules": [ { "id": "music", "name": "Music", "when": "push", "match": "playing", "op": "eq", "arg": "1",
+                           "then": "goto", "page": "music", "whileActive": true, "priority": 6 },
+                         { "id": "ping", "name": "Ping", "when": "push", "match": "playing", "op": "eq", "arg": "1",
+                           "then": "notify", "text": "x", "whileActive": true },
+                         { "id": "once", "name": "Once", "when": "push", "match": "playing", "op": "eq", "arg": "1",
+                           "then": "goto", "page": "home", "whileActive": false } ] }
+            """);
+            var cfg = new ConfigStore(cfgPath);
+            push = new PushStore(Microsoft.Extensions.Logging.Abstractions.NullLogger<PushStore>.Instance, Path.Combine(dir, "push.json"));
+            var engine = NewEngine(cfg, push);
+            engine.Evaluate();
+            Assert.Empty(engine.Holding());
+
+            push.Set("playing", JsonSerializer.SerializeToElement(1), null);
+            engine.Evaluate();
+            Assert.Equal(3, engine.Active().Count);
+            var hold = Assert.Single(engine.Holding()); // only a goto that holds while active
+            Assert.Equal("music", hold.GetProperty("rule").GetString());
+            Assert.Equal("music", hold.GetProperty("page").GetString());
+            Assert.True(hold.GetProperty("hold").GetBoolean());
+            Assert.Equal(6, hold.GetProperty("priority").GetInt32());
+
+            engine.Pause(5);
+            engine.Evaluate();
+            Assert.Empty(engine.Holding());
+        }
+        finally
+        {
+            push?.Dispose();
+            Directory.Delete(dir, true);
+        }
+    }
+
     private static RuleEngine NewEngine(ConfigStore cfg, PushStore push) => new(cfg, push,
         new SessionMonitor(Microsoft.Extensions.Logging.Abstractions.NullLogger<SessionMonitor>.Instance),
         new MediaMonitor(Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaMonitor>.Instance),

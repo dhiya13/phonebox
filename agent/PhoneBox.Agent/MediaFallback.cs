@@ -30,7 +30,8 @@ public sealed class MediaFallback
     public Entry? Pick(MediaSnapshot? m, AlbumArt? art, DateTime? lastHeard, DateTime now)
     {
         Active = false;
-        if (m is null) { _playing = _under = null; _pausedKey = null; return null; }
+        // Chrome drops its session for a moment when tabs change: keep what played, the app going quiet clears it
+        if (m is null) { _pausedKey = null; return null; }
         var key = Key(m);
         if (m.Playing)
         {
@@ -43,8 +44,11 @@ public sealed class MediaFallback
         }
         if (_pausedKey != key) { _pausedKey = key; _pausedAt = now; }
         // the app went quiet: whatever played underneath has stopped too
-        if (!m.Audible) { _under = null; return new Entry(m, art); }
-        if (_under is { } e && e.Media.App == m.App && Key(e.Media) != key && lastHeard > _pausedAt + PauseTail)
+        if (!m.Audible) { _playing = _under = null; return new Entry(m, art); }
+        // the last media seen playing, unless that is the paused one itself (then what played under it): Chrome can
+        // also jump to a tab that had already stopped, never seen playing
+        var earlier = _playing is { } last && Key(last.Media) != key ? last : _under;
+        if (earlier is { } e && e.Media.App == m.App && Key(e.Media) != key && lastHeard > _pausedAt + PauseTail)
         {
             Active = true;
             return e with { Media = e.Media with { Playing = true, PosMs = 0, DurMs = 0, CanSeek = false, SampledAt = 0, Audible = true } };

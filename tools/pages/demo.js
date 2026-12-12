@@ -188,6 +188,8 @@
     const [title, artist, album, dur] = TRACKS[player.track];
     return {
       update: null, ts: now(), host: 'DESK-PC', cfgVersion: cfgVersion(), pushVersion, evSeq: seq, rules: ['music'], rulesPaused: rulesPaused > now() ? rulesPaused : null,
+      // rules already holding a page when the panel starts (tests set them before loading)
+      ruleHolds: store.get('pb-demo-rule-holds', []),
       events: since == null ? [] : events.filter((e) => e.seq > since),
       pc: {
         cpu: Math.max(1, wave(37, 8, 46, 0, 6)), cpuName: 'AMD Ryzen 9 7950X 16-Core Processor', cpuTemp: wave(60, 52, 68),
