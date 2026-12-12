@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.22.26 — 2026-12-12
+
+**Panel**
+- "Show the night screen whenever the room is dark" waits for media too. Watching a stream with the lights off, the
+  night screen came on 30 seconds after the room went dark and came back 30 seconds after every tap. It now waits like
+  the idle night screen and idle dim: while media plays (or its app makes sound), for the first 15 minutes of the same
+  media; a new title starts the 15 minutes again. Night hours still turn it on at once.
+
 ## 0.9.22.25 — 2026-12-12
 
 **Agent (Windows) and panel**

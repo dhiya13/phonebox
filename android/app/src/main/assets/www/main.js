@@ -2099,7 +2099,9 @@ export function tick() {
   $('nClock').textContent = fmtHM(now);
   $('nDate').textContent = now.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
   if (darkSince && Date.now() - darkSince > 30_000) darkRoom = true;
-  const dark = darkRoom && cfg.display?.nightWhenDark === true;
+  // a dark room waits for media like the idle night screen: watching a stream with the lights off is not bedtime, and
+  // after 15 minutes of the same media the night screen comes on anyway (mediaHolds)
+  const dark = darkRoom && cfg.display?.nightWhenDark === true && !mediaHolds();
   setNight((isNight(now) || dark || idleNight()) && Date.now() > wakeUntil);
   roamNight();
   if (!PREVIEW && idleDue() && !navQueue.some((r) => r.kind === 'home')) {

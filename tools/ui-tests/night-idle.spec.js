@@ -73,6 +73,25 @@ test('idle dim waits while music plays', async ({ page }) => {
   await expect(page.locator('body')).toHaveClass(/\bdimmed\b/);
 });
 
+test('a dark room waits for music too, and shows the night screen once it stops', async ({ page }) => {
+  // seen live: a stream played with the lights off and the night screen came on 30 s after the room went dark
+  await page.clock.install();
+  await page.addInitScript((c) => localStorage.setItem('pb-demo-config', c),
+    JSON.stringify({ ...JSON.parse(config({ enabled: false })), display: { idleReturnSec: 0, nightWhenDark: true } }));
+  await page.goto('/panel/');
+  await page.locator('[data-id="p"]').waitFor();
+  await page.evaluate(() => window.onAndroidSensor('light', 0));
+  await page.clock.fastForward(60_000);
+  await expect(page.locator('body')).not.toHaveClass(/\bnight\b/);
+  await page.evaluate(() => fetch('/api/media/pause', { method: 'POST' }));
+  await page.clock.fastForward(5_000);
+  await expect(page.locator('body')).toHaveClass(/\bnight\b/);
+  // light again: the night screen goes
+  await page.evaluate(() => window.onAndroidSensor('light', 40));
+  await page.clock.fastForward(3_000);
+  await expect(page.locator('body')).not.toHaveClass(/\bnight\b/);
+});
+
 test('the spectrum widget draws as a ring', async ({ page }) => {
   const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript((c) => localStorage.setItem('pb-demo-config', c),
