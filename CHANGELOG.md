@@ -5,9 +5,9 @@
 **Agent (Windows) and panel**
 - The now-playing widget goes back to the video that still plays. Chrome gives Windows one media session for all its
   tabs: with a stream playing in one tab, a second video that ends leaves that session on the second one, paused, and
-  the widget showed it paused while the stream played on. The agent now remembers what the same app was playing when
-  the second one started; when the session says paused but the app keeps making sound past the pause (1.5 s), the
-  widget shows the earlier media as playing, with its own cover and without a position (Windows can't tell it). Its
+  the widget showed it paused while the stream played on. The agent now keeps the media of the same app that are still
+  playing (a video drops out once it is seen stopped, and the ones started after a media the session comes back to); when the session says paused but the app keeps making sound past the pause (1.5 s), the
+  widget shows the newest of them as playing, with its own cover and without a position (Windows can't tell it). Its
   play / pause buttons do nothing meanwhile: Windows only reaches the stopped tab, and they would start that one.
 
 - A panel that starts while a rule holds its page goes to that page. After an app update, a restart or the USB link

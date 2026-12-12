@@ -80,6 +80,38 @@ public class MediaFallbackTests
     }
 
     [Fact]
+    public void AVideoThatEndedIsNotShownAgainWhenTheNextOneEnds()
+    {
+        // seen live: stream, X video ends (back to the stream), a third video ends: the stream again, not the X video
+        var f = new MediaFallback();
+        f.Pick(M("Stream", true, true, 2), ArtA, At(0), At(0));
+        f.Pick(M("X video", true, true, 5), ArtB, At(1), At(1));
+        f.Pick(M("X video", false, true, 5), ArtB, At(2), At(2));
+        Assert.Equal("Stream", f.Pick(M("X video", false, true, 5), ArtB, At(4), At(4))!.Media.Title);
+        f.Pick(M("Third", true, true, 6), null, At(5), At(5));
+        f.Pick(M("Third", false, true, 6), null, At(6), At(6));
+        var shown = f.Pick(M("Third", false, true, 6), null, At(8), At(8));
+        Assert.True(f.Active);
+        Assert.Equal("Stream", shown!.Media.Title);
+        Assert.Equal(2, shown.Media.ArtId);
+    }
+
+    [Fact]
+    public void WhenTheSessionReturnsToTheStreamTheVideosStartedAfterItAreDropped()
+    {
+        var f = new MediaFallback();
+        f.Pick(M("Stream", true, true), null, At(0), At(0));
+        f.Pick(M("Short", true, true), null, At(1), At(1));
+        f.Pick(M("Stream", true, true), null, At(2), At(2)); // the short ended, Chrome went back to the stream
+        f.Pick(M("Clip", true, true), null, At(3), At(3));
+        f.Pick(M("Clip", false, true), null, At(4), At(4));
+        Assert.Equal("Stream", f.Pick(M("Clip", false, true), null, At(6), At(6))!.Media.Title);
+        // the stream is paused by hand too: nothing left that plays, and the sound stops with it
+        Assert.False(f.Pick(M("Stream", false, true), null, At(6.5), At(7))!.Media.Playing);
+        Assert.False(f.Active);
+    }
+
+    [Fact]
     public void ATabThatHadAlreadyStoppedDoesNotHideTheStreamStillPlaying()
     {
         var f = new MediaFallback();
