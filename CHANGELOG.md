@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.22.27 — 2026-12-15
+
+**Phone app**
+- The panel survives a crash of its page. When the WebView's page process dies (a Chromium fault, or Android taking
+  the memory back), the app loads the panel again in a new WebView instead of closing. Before, the whole app closed
+  and the phone sat on its launcher until someone opened PhoneBox. A page that crashes three times in two minutes
+  waits half a minute before the next load.
+
+**Agent**
+- Kiosk: while the panel is pinned and the phone is on USB, the agent opens PhoneBox again if it is no longer running
+  (at most every 30 seconds). Android does not reopen an app that crashed, not even the home app.
+
 ## 0.9.22.26 — 2026-12-12
 
 **Panel**

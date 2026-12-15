@@ -1,6 +1,7 @@
 package net.oxog.phonebox.deskpanel
 
 import android.annotation.SuppressLint
+import android.annotation.TargetApi
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
@@ -31,6 +32,7 @@ import android.view.WindowManager
 import android.widget.Toast
 import android.webkit.JavascriptInterface
 import android.webkit.ConsoleMessage
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -74,7 +76,6 @@ class MainActivity : Activity(), SensorEventListener {
             .build()
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -88,6 +89,14 @@ class MainActivity : Activity(), SensorEventListener {
             runOnUiThread { if (!destroyed) web.evaluateJavascript(js, null) }
         }
 
+        newWebView()
+        hideSystemUi()
+        handlePairingLink(intent)
+    }
+
+    /** The panel's WebView: built in onCreate, and again after its page process died (onRenderProcessGone). */
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun newWebView() {
         web = WebView(this)
         web.setBackgroundColor(0xFF000000.toInt())
         setContentView(web)
@@ -126,6 +135,17 @@ class MainActivity : Activity(), SensorEventListener {
                 giveKey(view, url)
             }
             override fun onPageFinished(view: WebView, url: String?) = giveKey(view, url)
+
+            // The page process (Chromium's renderer) can die on its own: a Chromium check, or Android reclaiming memory.
+            // Without this the WebView takes the whole app down with it and the phone sits on its launcher until
+            // someone opens PhoneBox again (seen on WebView 158: a renderer trap at 06:52, the panel gone for 5 hours).
+            // Answering true keeps the app alive; the dead WebView is replaced and the panel loads again.
+            @TargetApi(Build.VERSION_CODES.O)
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                Log.w("PhoneBox", "panel page process gone (crashed: ${detail.didCrash()}), reloading the panel")
+                if (view === web && !destroyed) window.decorView.post { replaceWebView() }
+                return true
+            }
         }
         if (documentStartKey)
             WebViewCompat.addDocumentStartJavaScript(web, "window.__phoneboxKey='$bridgeKey';", setOf("https://$ASSET_HOST"))
@@ -134,8 +154,28 @@ class MainActivity : Activity(), SensorEventListener {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
 
         web.loadUrl("https://$ASSET_HOST/assets/www/index.html")
-        hideSystemUi()
-        handlePairingLink(intent)
+    }
+
+    private var renderGone = longArrayOf()
+
+    /**
+     * Swaps the dead WebView for a new one with the panel loaded again. A page that keeps crashing (three times in two
+     * minutes) waits half a minute before the next load, so a broken WebView update does not spin the phone.
+     */
+    private fun replaceWebView() {
+        if (destroyed) return
+        val now = SystemClock.elapsedRealtime()
+        renderGone = (renderGone.filter { now - it < 120_000 } + now).toLongArray()
+        val old = web
+        (old.parent as? ViewGroup)?.removeView(old)
+        old.destroy()
+        val load = Runnable {
+            if (destroyed) return@Runnable
+            newWebView()
+            if (resumed) { web.onResume(); hideSystemUi() } else web.onPause()
+        }
+        // calls that reach the dead WebView in the meantime (sensors, the agent stream) are ignored by Chromium
+        if (renderGone.size >= 3) window.decorView.postDelayed(load, 30_000) else load.run()
     }
 
     override fun onNewIntent(intent: Intent) {
