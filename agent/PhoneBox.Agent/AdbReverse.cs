@@ -12,6 +12,9 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
     private const string HomeAlias = "net.oxog.phonebox.deskpanel/.HomeAlias";
     private readonly HashSet<string> _homeSet = [];
     private readonly HashSet<string> _awakeSet = [];
+    private const string Package = "net.oxog.phonebox.deskpanel";
+    private readonly Dictionary<string, long> _reopenedAt = [];
+    internal const long ReopenGapMs = 30_000;
     private volatile string[] _missingApp = [];
 
     /// <summary>Connected phones that do not have the PhoneBox app yet (installed from Settings, e.g. after winget / Scoop).</summary>
@@ -191,6 +194,23 @@ public sealed class AdbReverse(ConfigStore cfg, ILogger<AdbReverse> log, AgentEn
             }
         }
         else _awakeSet.Clear();
+        // Kiosk › pin: the panel stays in front. Android does not reopen an app that crashed, not even the home app: it
+        // shows the launcher that was running underneath (a WebView fault once left the phone there for five hours).
+        // A pinned panel cannot be closed by hand, so a PhoneBox that is not running at all crashed or was killed.
+        if (cfg.Get().Display.Pin)
+        {
+            var now = Clock();
+            foreach (var d in devices.Where(d => !_missingApp.Contains(d) && !unreachable.Contains(d)))
+            {
+                if (_reopenedAt.TryGetValue(d, out var at) && now - at < ReopenGapMs) continue; // one that keeps crashing
+                // rc=1: no such process; rc=0 running; anything else (a phone without pidof) is left alone
+                var answer = await Adb(adb, $"-s {d} shell pidof {Package} ; echo rc=$?", ct, anyExit: true);
+                if (!answer.Split('\n').Any(l => l.Trim() == "rc=1")) continue;
+                _reopenedAt[d] = now;
+                await Adb(adb, $"-s {d} shell am start -n {PanelActivity}", ct);
+                log.LogWarning("{Device}: PhoneBox was not running (it crashed or was closed), opened it again", d);
+            }
+        }
         Report($"phone connected: {Devices}");
     }
 
